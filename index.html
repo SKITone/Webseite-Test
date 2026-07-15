@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Die Welt ist unwirklich — Eine Reise um die Erde</title>
+<style>
+/* ============ base ============ */
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:#000;color:#f2f5f9;
+  font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+  overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+::selection{background:rgba(120,180,255,.3)}
+
+/* ============ fixed stage (all scene canvases) ============ */
+#stage{position:fixed;inset:0;z-index:0;background:#000}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;will-change:opacity}
+#vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.62) 100%)}
+#grain{position:absolute;inset:0;pointer-events:none;opacity:.06;mix-blend-mode:overlay}
+
+/* WebGL fallback orb */
+#orb{position:absolute;left:50%;top:50%;width:min(68vmin,560px);aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;display:none;opacity:0;
+  background:radial-gradient(circle at 34% 32%,#3d84c8,#123a6b 52%,#050f22 78%);
+  box-shadow:0 0 140px 36px rgba(80,150,255,.22),inset -40px -40px 90px rgba(0,0,0,.75)}
+
+/* ============ scroll content ============ */
+main{position:relative;z-index:1}
+.sec{height:260vh;position:relative}
+.sec[data-scene="hero"]{height:300vh}
+.sec[data-scene="end"]{height:280vh}
+.pin{position:sticky;top:0;height:100vh;display:flex;align-items:center;padding:0 8vw}
+.sec.right .pin{justify-content:flex-end}
+.sec.right .copy{text-align:right}
+.sec.center .pin{justify-content:center}
+.sec.center .copy{text-align:center}
+.copy{max-width:46rem;opacity:0;transform:translateY(40px);will-change:opacity,transform}
+
+.kicker{font-size:clamp(.68rem,1.1vw,.85rem);letter-spacing:.38em;text-transform:uppercase;
+  color:var(--accent,#9fc4e8);margin-bottom:1.3rem;font-weight:600}
+h1{font-size:clamp(3.2rem,12vw,10rem);line-height:.92;letter-spacing:.01em;font-weight:800;
+  text-shadow:0 6px 60px rgba(0,0,0,.55)}
+h2{font-size:clamp(2.1rem,6vw,4.8rem);line-height:1.02;font-weight:800;
+  text-shadow:0 4px 44px rgba(0,0,0,.65)}
+.num{display:block;font-size:clamp(2.8rem,8.5vw,7.2rem);font-weight:800;line-height:1.05;
+  font-variant-numeric:tabular-nums;color:var(--accent,#9fc4e8);margin:1.1rem 0 .2rem;
+  text-shadow:0 0 50px color-mix(in srgb,var(--accent,#9fc4e8) 45%,transparent)}
+.sub{font-size:clamp(1rem,1.55vw,1.3rem);line-height:1.65;color:rgba(240,245,250,.86);
+  margin-top:1.3rem;max-width:37rem;text-shadow:0 2px 22px rgba(0,0,0,.8)}
+.sec.right .sub{margin-left:auto}
+.sec.center .sub{margin-left:auto;margin-right:auto}
+
+/* per-scene accent colors */
+.sec[data-scene="hero"]  {--accent:#9fc4e8}
+.sec[data-scene="aurora"]{--accent:#7dffc0}
+.sec[data-scene="ocean"] {--accent:#4de8ff}
+.sec[data-scene="desert"]{--accent:#ffc46b}
+.sec[data-scene="peaks"] {--accent:#cfe4ff}
+.sec[data-scene="city"]  {--accent:#ffb56b}
+.sec[data-scene="end"]   {--accent:#9fc4e8}
+
+/* hero extras */
+.hint{margin-top:3rem;font-size:.8rem;letter-spacing:.3em;text-transform:uppercase;
+  color:rgba(240,245,250,.55);display:inline-flex;align-items:center;gap:.8rem}
+.hint::after{content:"";width:1px;height:2.6rem;background:linear-gradient(rgba(255,255,255,.7),transparent);
+  animation:drop 1.8s ease-in-out infinite}
+@keyframes drop{0%{transform:scaleY(.2);transform-origin:top}55%{transform:scaleY(1)}100%{opacity:0;transform:scaleY(1)}}
+
+/* CTA */
+.cta{display:inline-block;margin-top:2.4rem;padding:1.05rem 2.6rem;border:1px solid rgba(240,245,250,.5);
+  border-radius:999px;color:#f2f5f9;font-size:.85rem;letter-spacing:.32em;text-transform:uppercase;
+  background:transparent;cursor:pointer;transition:all .35s ease}
+.cta:hover{background:rgba(159,196,232,.14);border-color:#9fc4e8;box-shadow:0 0 44px rgba(120,180,255,.35)}
+
+/* nav dots */
+#nav{position:fixed;right:1.4rem;top:50%;transform:translateY(-50%);z-index:2;
+  display:flex;flex-direction:column;gap:.9rem}
+#nav button{width:9px;height:9px;border-radius:50%;border:1px solid rgba(240,245,250,.45);
+  background:transparent;cursor:pointer;padding:0;transition:all .3s}
+#nav button.on{background:var(--navc,#9fc4e8);border-color:var(--navc,#9fc4e8);
+  box-shadow:0 0 12px var(--navc,#9fc4e8)}
+.credit{position:relative;z-index:1;text-align:center;padding:1.4rem;font-size:.7rem;
+  letter-spacing:.2em;color:rgba(240,245,250,.35);text-transform:uppercase}
+
+@media (max-width:720px){
+  #nav{display:none}
+  .pin{padding:0 7vw}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .hint::after{animation:none}
+}
+</style>
+</head>
+<body data-active-scene="hero">
+
+<div id="stage">
+  <canvas id="c-globe"></canvas>
+  <div id="orb"></div>
+  <canvas id="c-aurora"></canvas>
+  <canvas id="c-ocean"></canvas>
+  <canvas id="c-desert"></canvas>
+  <canvas id="c-peaks"></canvas>
+  <canvas id="c-city"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+</div>
+
+<nav id="nav" aria-label="Stationen"></nav>
+
+<main>
+  <section class="sec center" data-scene="hero">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Ein Planet · Sieben Stationen · Eine Reise</p>
+      <h1>DIE&nbsp;ERDE</h1>
+      <p class="sub">8 Milliarden Menschen. Ein Planet.<br>Wie viel davon hast du gesehen?</p>
+      <div class="hint">Scrollen, um abzuheben</div>
+    </div></div>
+  </section>
+
+  <section class="sec" data-scene="aurora">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Station 01 · Lofoten, Norwegen — 68° Nord</p>
+      <h2>Der Himmel steht in Flammen.</h2>
+      <span class="num" data-target="3000000" data-suffix=" km/h">0</span>
+      <p class="sub">So schnell rast der Sonnenwind auf uns zu. Unser Magnetfeld fängt ihn ab —
+      und verwandelt ihn in Vorhänge aus Licht, hunderte Kilometer hoch, größer als ganze Länder.</p>
+    </div></div>
+  </section>
+
+  <section class="sec right" data-scene="ocean">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Station 02 · Marianengraben, Pazifik — 10.935 m tief</p>
+      <h2>Hier beginnt das Unbekannte.</h2>
+      <span class="num" data-target="80" data-suffix="&thinsp;%">0</span>
+      <p class="sub">des Ozeans sind bis heute unerforscht. Wir besitzen bessere Karten vom Mars
+      als von unserem eigenen Meeresboden. Das Leuchten? Milliarden Lebewesen, die ihr eigenes Licht machen.</p>
+    </div></div>
+  </section>
+
+  <section class="sec" data-scene="desert">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Station 03 · Sahara, Nordafrika</p>
+      <h2>Ein Meer aus Sand,<br>größer als Europa.</h2>
+      <span class="num" data-target="9200000" data-suffix=" km²">0</span>
+      <p class="sub">Und vor nur 6.000 Jahren war das hier grünes Grasland mit Seen und Flusspferden.
+      Die Erde erfindet sich ständig neu.</p>
+    </div></div>
+  </section>
+
+  <section class="sec right" data-scene="peaks">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Station 04 · Himalaya, Nepal</p>
+      <h2>Das Dach der Welt wächst noch.</h2>
+      <span class="num" data-target="8849" data-suffix=" m">0</span>
+      <p class="sub">Der Everest — und er wird jedes Jahr rund vier Millimeter höher, weil Indien
+      bis heute in Asien hineinschiebt. Du kannst einem Kontinent beim Aufsteigen zusehen.</p>
+    </div></div>
+  </section>
+
+  <section class="sec" data-scene="city">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Station 05 · Die Nachtseite der Menschheit</p>
+      <h2>Acht Milliarden Lichter.</h2>
+      <span class="num" data-target="100000" data-suffix=" Flüge">0</span>
+      <p class="sub">starten an einem einzigen Tag rund um den Globus. Jeder Punkt der Erde ist in
+      weniger als zwei Tagen erreichbar. Die Welt war noch nie so nah.</p>
+    </div></div>
+  </section>
+
+  <section class="sec center" data-scene="end">
+    <div class="pin"><div class="copy">
+      <p class="kicker">Letzte Station · Zuhause</p>
+      <h2>Die Welt ist unwirklich.</h2>
+      <p class="sub">Riesig, wild und geduldig liegt sie vor deiner Tür.
+      Sie wartet nur darauf, gesehen zu werden.</p>
+      <button class="cta" id="cta">Geh und sieh sie dir an</button>
+    </div></div>
+  </section>
+</main>
+<div class="credit">Gerendert in Echtzeit · Kein einziges Foto</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   Utilities & environment
+========================================================= */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MOBILE = innerWidth < 768 || /Mobi|Android/i.test(navigator.userAgent);
+const PARTICLES = RM ? 0.35 : (MOBILE ? 0.5 : 1);   // particle count multiplier
+const SPEED = RM ? 0.18 : 1;                        // global animation speed
+const DPR = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2);
+
+let CW = innerWidth, CH = innerHeight;
+let mx = 0, my = 0, tmx = 0, tmy = 0;               // smoothed / target mouse (-1..1)
+
+addEventListener('pointermove', e => {
+  tmx = (e.clientX / CW) * 2 - 1;
+  tmy = (e.clientY / CH) * 2 - 1;
+}, { passive: true });
+
+/* film grain tile */
+(() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), d = x.createImageData(128, 128);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = Math.random() * 255; d.data[i] = d.data[i+1] = d.data[i+2] = v; d.data[i+3] = 40;
+  }
+  x.putImageData(d, 0, 0);
+  document.getElementById('grain').style.background = `url(${c.toDataURL()})`;
+})();
+
+/* =========================================================
+   Earth textures — procedural (no external images)
+========================================================= */
+// Rough continent outlines [lon, lat] — stylized, recognizable at globe scale
+const LAND = [
+  // North America
+  [[-166,68],[-160,71],[-140,70],[-125,72],[-110,73],[-95,72],[-85,70],[-82,62],[-93,58],[-85,52],
+   [-75,60],[-65,58],[-55,52],[-60,46],[-70,43],[-74,40],[-76,35],[-81,31],[-80,26],[-84,30],[-90,29],
+   [-96,27],[-97,22],[-94,18],[-88,16],[-83,10],[-79,8],[-84,12],[-92,15],[-97,16],[-105,22],[-110,26],
+   [-114,30],[-118,34],[-122,38],[-124,44],[-127,50],[-132,56],[-140,60],[-150,60],[-158,57],[-165,60],[-168,65]],
+  // South America
+  [[-79,8],[-76,3],[-79,-3],[-81,-6],[-77,-12],[-72,-17],[-70,-23],[-71,-30],[-72,-38],[-74,-46],
+   [-74,-52],[-70,-54],[-66,-55],[-68,-50],[-65,-42],[-62,-39],[-58,-34],[-53,-34],[-48,-28],[-41,-23],
+   [-39,-17],[-35,-9],[-35,-5],[-41,-3],[-50,0],[-53,4],[-60,8],[-64,10],[-72,12],[-77,9]],
+  // Greenland
+  [[-58,64],[-52,60],[-44,60],[-40,64],[-32,68],[-22,70],[-20,75],[-25,79],[-35,82],[-50,82],[-60,78],[-68,76],[-62,72],[-58,68]],
+  // Africa
+  [[-6,35],[10,37],[20,32],[32,31],[34,27],[35,22],[38,18],[43,11],[48,11],[51,10],[44,4],[41,-2],
+   [40,-10],[36,-18],[33,-26],[28,-33],[22,-34],[18,-34],[15,-28],[12,-18],[9,-8],[9,0],[6,4],[-2,5],
+   [-8,4],[-13,8],[-17,12],[-17,17],[-16,22],[-13,27],[-9,31]],
+  // Eurasia
+  [[-9,37],[-9,43],[-2,44],[-5,48],[-2,50],[3,51],[5,53],[8,55],[8,58],[5,58],[5,62],[12,65],[18,69],
+   [25,71],[30,70],[40,68],[50,69],[60,70],[70,73],[80,73],[90,75],[100,77],[110,76],[120,73],[130,72],
+   [140,72],[150,70],[160,70],[170,66],[178,65],[179,62],[170,60],[162,56],[158,52],[152,45],[142,42],
+   [135,44],[130,42],[126,39],[122,37],[121,31],[121,25],[108,18],[105,10],[103,2],[101,4],[98,8],
+   [96,16],[91,22],[88,22],[85,19],[80,15],[77,8],[73,15],[70,20],[68,23],[66,25],[61,25],[57,26],
+   [56,24],[58,20],[53,17],[48,14],[43,12],[39,20],[35,28],[35,33],[27,36],[30,41],[26,40],[23,37],
+   [20,40],[16,41],[18,44],[15,38],[12,44],[8,44],[3,43],[-1,37],[-6,36]],
+  // Australia
+  [[114,-22],[113,-25],[115,-33],[118,-35],[124,-33],[130,-32],[136,-35],[140,-38],[147,-39],[150,-37],
+   [153,-30],[153,-25],[149,-20],[145,-15],[142,-11],[137,-12],[135,-15],[130,-12],[125,-14],[122,-17]]
+];
+// Islands: [lon, lat, rx°, ry°, rotation]
+const ISLES = [
+  [-3,54,2.5,5,0],[-19,65,3,1.6,0],[139,37,1.8,7,-0.55],[47,-19,2,6,0.2],[172,-42,1.6,6,0.35],
+  [114,0,4.5,3.5,0],[101,-1,5,2,0.7],[141,-5,6,3,0],[110,-7,5,1.2,0],[122,13,2,5,0.2],
+  [-79,22,4,1.2,0.15],[81,7,1.2,2,0],[25,35,2,0.8,0],[-8,53,1.5,2,0]
+];
+const METROS = [
+  [-74,40.7],[-118,34],[-99,19.4],[-46.6,-23.5],[-58.4,-34.6],[0,51.5],[2.3,48.8],[-3.7,40.4],
+  [7,51.5],[12.5,41.9],[29,41],[37.6,55.7],[31,30],[3.4,6.5],[28,-26.2],[36.8,-1.3],[55.3,25.2],
+  [67,24.8],[77.2,28.6],[72.8,19],[90.4,23.8],[100.5,13.7],[106.8,-6.2],[103.8,1.3],[114.1,22.3],
+  [121.5,31.2],[116.4,39.9],[127,37.5],[139.7,35.7],[135.5,34.7],[151.2,-33.9],[145,-37.8],
+  [-87.6,41.8],[-95.4,29.7],[-79.4,43.6],[-123.1,49.2],[-77,-12],[-74.1,4.7],[-70.6,-33.4],
+  [51.4,35.7],[46.7,24.7],[13.4,52.5],[19,47.5],[30.5,50.4],[104,30.6],[113.3,23.1],[78.5,17.4],[85,25.6]
+];
+
+function drawLandShapes(ctx, W, H) {
+  const X = lo => (lo + 180) / 360 * W, Y = la => (90 - la) / 180 * H;
+  for (const poly of LAND) {
+    ctx.beginPath();
+    poly.forEach(([lo, la], i) => i ? ctx.lineTo(X(lo), Y(la)) : ctx.moveTo(X(lo), Y(la)));
+    ctx.closePath(); ctx.fill();
+  }
+  for (const [lo, la, rx, ry, rot] of ISLES) {
+    ctx.beginPath();
+    ctx.ellipse(X(lo), Y(la), rx / 360 * W, ry / 180 * H, rot, 0, TAU);
+    ctx.fill();
+  }
+  // Antarctica band
+  ctx.beginPath(); ctx.moveTo(0, Y(-66));
+  for (let x = 0; x <= W; x += 32)
+    ctx.lineTo(x, Y(-66 - 5 * Math.sin(x * 0.011) - 3.5 * Math.sin(x * 0.027)));
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+}
+
+function makeEarthTextures() {
+  const W = 2048, H = 1024;
+  // --- land mask (for city-light placement) ---
+  const mask = document.createElement('canvas'); mask.width = 1024; mask.height = 512;
+  const mc = mask.getContext('2d');
+  mc.fillStyle = '#000'; mc.fillRect(0, 0, 1024, 512);
+  mc.fillStyle = '#fff'; drawLandShapes(mc, 1024, 512);
+  const mdata = mc.getImageData(0, 0, 1024, 512).data;
+  const isLand = (lon, lat) => {
+    const x = ((lon + 180) / 360 * 1024) | 0, y = ((90 - lat) / 180 * 512) | 0;
+    return mdata[(clamp(y,0,511) * 1024 + clamp(x,0,1023)) * 4] > 128;
+  };
+
+  // --- day map ---
+  const day = document.createElement('canvas'); day.width = W; day.height = H;
+  const d = day.getContext('2d');
+  const og = d.createLinearGradient(0, 0, 0, H);
+  og.addColorStop(0, '#0d3560'); og.addColorStop(0.5, '#0c3f74'); og.addColorStop(1, '#0d3560');
+  d.fillStyle = og; d.fillRect(0, 0, W, H);
+  for (let i = 0; i < 500; i++) {                      // subtle ocean mottling
+    d.fillStyle = `rgba(${Math.random() > 0.5 ? '20,80,140' : '5,25,55'},0.05)`;
+    d.beginPath(); d.ellipse(rand(0, W), rand(0, H), rand(20, 130), rand(10, 60), rand(0, TAU), 0, TAU); d.fill();
+  }
+  d.strokeStyle = 'rgba(120,190,230,0.35)'; d.lineWidth = 5;
+  d.fillStyle = '#33523a';
+  d.save(); drawLandShapes(d, W, H); d.restore();
+  // deserts / arid tint
+  d.globalCompositeOperation = 'source-atop';
+  for (const [lo, la, r] of [[10,23,240],[45,24,140],[133,-25,170],[100,44,150],[-108,36,110],[68,44,120]]) {
+    const x = (lo + 180) / 360 * W, y = (90 - la) / 180 * H;
+    const g = d.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(178,138,74,0.75)'); g.addColorStop(1, 'rgba(178,138,74,0)');
+    d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // polar whitening
+  const pg = d.createLinearGradient(0, 0, 0, H);
+  pg.addColorStop(0, 'rgba(225,238,245,0.95)'); pg.addColorStop(0.12, 'rgba(225,238,245,0)');
+  pg.addColorStop(0.86, 'rgba(225,238,245,0)'); pg.addColorStop(1, 'rgba(235,244,250,0.98)');
+  d.fillStyle = pg; d.fillRect(0, 0, W, H);
+  d.globalCompositeOperation = 'source-over';
+
+  // --- night map (city lights) ---
+  const night = document.createElement('canvas'); night.width = W; night.height = H;
+  const n = night.getContext('2d');
+  n.fillStyle = '#000205'; n.fillRect(0, 0, W, H);
+  n.fillStyle = '#05080d'; drawLandShapes(n, W, H);
+  const dot = (lon, lat, r, a) => {
+    const x = (lon + 180) / 360 * W, y = (90 - lat) / 180 * H;
+    const g = n.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,205,140,${a})`); g.addColorStop(0.5, `rgba(255,165,90,${a * 0.5})`);
+    g.addColorStop(1, 'rgba(255,150,70,0)');
+    n.fillStyle = g; n.beginPath(); n.arc(x, y, r, 0, TAU); n.fill();
+  };
+  for (let i = 0; i < 5200; i++) {                     // scattered settlements on land
+    const lon = rand(-180, 180), lat = Math.asin(rand(-1, 1)) * 180 / Math.PI;
+    if (Math.abs(lat) > 60 || !isLand(lon, lat)) continue;
+    dot(lon + rand(-1, 1), lat + rand(-1, 1), rand(1.2, 3.2), rand(0.25, 0.6));
+  }
+  for (const [lo, la] of METROS) {                     // bright metro clusters
+    dot(lo, la, 11, 0.9);
+    for (let i = 0; i < 10; i++) dot(lo + rand(-2.4, 2.4), la + rand(-1.6, 1.6), rand(1.5, 4), rand(0.4, 0.85));
+  }
+
+  // --- cloud map ---
+  const cl = document.createElement('canvas'); cl.width = 1024; cl.height = 512;
+  const c = cl.getContext('2d');
+  for (let i = 0; i < 150; i++) {
+    const y = 256 + (Math.asin(rand(-1, 1)) / (Math.PI / 2)) * 210;
+    const x = rand(0, 1024), r = rand(18, 85), a = rand(0.04, 0.15);
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.save(); c.translate(x, y); c.scale(rand(1.4, 2.6), 1); c.translate(-x, -y);
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.restore();
+  }
+  return { day, night, clouds: cl };
+}
+
+/* =========================================================
+   Three.js globe
+========================================================= */
+let renderer = null, scene3, camera3, earthGroup, cloudMesh;
+let globeFallback = false;
+let rotY = 4.7, rotXTarget = 0, dragVel = 0, dragging = false, lastPX = 0, lastPY = 0;
+
+function initGlobe() {
+  const canvas = document.getElementById('c-globe');
+  if (!window.THREE) { globeFallback = true; return; }
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, alpha: true });
+  } catch (e) { globeFallback = true; return; }
+  renderer.setPixelRatio(DPR);
+  renderer.setSize(CW, CH);
+  renderer.setClearColor(0x000000, 0);
+
+  scene3 = new THREE.Scene();
+  camera3 = new THREE.PerspectiveCamera(42, CW / CH, 0.1, 100);
+  camera3.position.z = 3;
+
+  const tex = makeEarthTextures();
+  const dayTex = new THREE.CanvasTexture(tex.day);
+  const nightTex = new THREE.CanvasTexture(tex.night);
+  const cloudTex = new THREE.CanvasTexture(tex.clouds);
+
+  earthGroup = new THREE.Group();
+  scene3.add(earthGroup);
+
+  // Earth with day/night shader
+  const seg = MOBILE ? 48 : 80;
+  const earthMat = new THREE.ShaderMaterial({
+    uniforms: {
+      dayMap: { value: dayTex },
+      nightMap: { value: nightTex },
+      sunDir: { value: new THREE.Vector3(1, 0.25, 0.5).normalize() }
+    },
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vN;
+      void main(){
+        vUv = uv;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D dayMap; uniform sampler2D nightMap; uniform vec3 sunDir;
+      varying vec2 vUv; varying vec3 vN;
+      void main(){
+        float d = dot(normalize(vN), normalize(sunDir));
+        float dayAmt = smoothstep(-0.12, 0.35, d);
+        vec3 dayCol = texture2D(dayMap, vUv).rgb * (0.35 + 0.75 * max(d, 0.0));
+        vec3 nightCol = texture2D(nightMap, vUv).rgb * 1.8 + texture2D(dayMap, vUv).rgb * 0.03;
+        vec3 col = mix(nightCol, dayCol, dayAmt);
+        float term = 1.0 - smoothstep(0.0, 0.28, abs(d));       // warm terminator band
+        col += vec3(0.9, 0.42, 0.18) * term * 0.16;
+        gl_FragColor = vec4(col, 1.0);
+      }`
+  });
+  earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1, seg, seg / 2 | 0), earthMat));
+
+  // clouds
+  cloudMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1.014, seg, seg / 2 | 0),
+    new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, opacity: 0.38, depthWrite: false })
+  );
+  earthGroup.add(cloudMesh);
+
+  // atmosphere glow (backside fresnel, additive)
+  const atmo = new THREE.Mesh(
+    new THREE.SphereGeometry(1.18, 48, 32),
+    new THREE.ShaderMaterial({
+      vertexShader: `
+        varying vec3 vN;
+        void main(){
+          vN = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec3 vN;
+        void main(){
+          float i = pow(0.72 - dot(vN, vec3(0.0, 0.0, 1.0)), 3.2);
+          gl_FragColor = vec4(0.28, 0.55, 1.0, 1.0) * i;
+        }`,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
+    })
+  );
+  scene3.add(atmo);
+
+  // star field
+  const starCount = MOBILE ? 700 : 1600;
+  const pos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const r = rand(22, 55), th = rand(0, TAU), ph = Math.acos(rand(-1, 1));
+    pos[i*3]   = r * Math.sin(ph) * Math.cos(th);
+    pos[i*3+1] = r * Math.cos(ph);
+    pos[i*3+2] = r * Math.sin(ph) * Math.sin(th);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene3.add(new THREE.Points(starGeo, new THREE.PointsMaterial({
+    color: 0xaac4ff, size: 0.32, sizeAttenuation: true, transparent: true, opacity: 0.85
+  })));
+
+  // drag to rotate (mouse; on touch scrolling wins)
+  addEventListener('pointerdown', e => {
+    if (globeOpacity() < 0.4 || e.target.closest('button,a,#nav')) return;
+    dragging = true; lastPX = e.clientX; lastPY = e.clientY;
+  });
+  addEventListener('pointermove', e => {
+    if (!dragging) return;
+    dragVel = (e.clientX - lastPX) * 0.004;
+    rotY += dragVel;
+    rotXTarget = clamp(rotXTarget + (e.clientY - lastPY) * 0.002, -0.5, 0.5);
+    lastPX = e.clientX; lastPY = e.clientY;
+  });
+  addEventListener('pointerup', () => dragging = false);
+  addEventListener('pointercancel', () => dragging = false);
+}
+
+function globeOpacity() {
+  return Math.max(S.hero ? S.hero.op : 0, S.end ? S.end.op : 0);
+}
+
+function updateGlobe(dt) {
+  if (!dragging) { dragVel *= 0.94; rotY += dragVel; }
+  rotY += dt * 0.05 * SPEED;
+  earthGroup.rotation.y = rotY;
+  earthGroup.rotation.x = lerp(earthGroup.rotation.x, rotXTarget + my * 0.06, 0.06);
+  cloudMesh.rotation.y += dt * 0.012 * SPEED;
+
+  let z = 3.0;
+  const he = S.hero, en = S.end;
+  if (en && en.inView && en.p > 0.001) z = lerp(1.45, 3.25, easeOutCubic(en.p));
+  else if (he) z = lerp(3.0, 1.45, he.p * he.p);           // accelerating dive
+  camera3.position.set(mx * 0.14, -my * 0.1, z);
+  camera3.lookAt(0, 0, 0);
+}
+
+/* =========================================================
+   2D scene framework
+========================================================= */
+function setupCanvas(id) {
+  const el = document.getElementById(id);
+  const ctx = el.getContext('2d');
+  return { el, ctx };
+}
+function sizeCanvas(sc) {
+  sc.el.width = CW * DPR; sc.el.height = CH * DPR;
+  sc.ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function makeStars(n, wMax, hMax) {
+  const s = [];
+  for (let i = 0; i < n; i++)
+    s.push({ x: Math.random() * wMax, y: Math.random() * hMax, r: rand(0.4, 1.4), tw: rand(1, 4), ph: rand(0, TAU) });
+  return s;
+}
+function drawStars(ctx, stars, t, alpha) {
+  ctx.fillStyle = '#dfe9ff';
+  for (const s of stars) {
+    ctx.globalAlpha = alpha * (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * s.tw + s.ph)));
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- Scene: AURORA ---------- */
+const aurora = { ...setupCanvas('c-aurora') };
+aurora.init = () => {
+  aurora.stars = makeStars(140 * PARTICLES + 30, CW, CH * 0.75);
+  // color strip for curtain slices (bright green base fading to violet top)
+  const s = document.createElement('canvas'); s.width = 1; s.height = 256;
+  const g = s.getContext('2d').createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(110,60,255,0)');
+  g.addColorStop(0.45, 'rgba(70,170,210,0.22)');
+  g.addColorStop(0.82, 'rgba(90,255,160,0.75)');
+  g.addColorStop(0.96, 'rgba(190,255,210,0.95)');
+  g.addColorStop(1, 'rgba(190,255,210,0)');
+  s.getContext('2d').fillStyle = g; s.getContext('2d').fillRect(0, 0, 1, 256);
+  aurora.strip = s;
+  aurora.bands = [
+    { base: 0.30, amp: 46, sp: 0.35, sc: 0.0035, depth: 1.0, alpha: 0.75, ph: 0 },
+    { base: 0.40, amp: 60, sp: 0.22, sc: 0.0022, depth: 0.6, alpha: 0.55, ph: 2.1 },
+    { base: 0.22, amp: 34, sp: 0.5,  sc: 0.005,  depth: 1.4, alpha: 0.4,  ph: 4.4 }
+  ];
+  // fjord ridge
+  const pts = []; let y = 0.5;
+  for (let i = 0; i <= 40; i++) { y = clamp(y + rand(-0.16, 0.16), 0.1, 1); pts.push(y); }
+  aurora.ridge = pts;
+};
+aurora.curtains = (ctx, t, step, waterY) => {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of aurora.bands) {
+    for (let x = 0; x < CW; x += step) {
+      const px = x + mx * 90 * b.depth;
+      const n = Math.sin(px * b.sc + t * b.sp + b.ph)
+              + 0.55 * Math.sin(px * b.sc * 2.7 + t * b.sp * 1.7 + b.ph * 2)
+              + 0.3 * Math.sin(px * b.sc * 6.1 - t * b.sp * 0.8);
+      const bottom = CH * b.base + n * b.amp + my * 26 * b.depth + CH * 0.12;
+      const len = CH * 0.26 + CH * 0.16 * (0.5 + 0.5 * Math.sin(px * 0.006 + t * 0.6 + b.ph))
+                * (1 + 0.35 * Math.abs(n));
+      ctx.globalAlpha = b.alpha * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(px * 0.013 + t * 1.3 + b.ph)));
+      ctx.drawImage(aurora.strip, x, bottom - len, step, len);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+};
+aurora.draw = (t, p) => {
+  const ctx = aurora.ctx, waterY = CH * 0.8;
+  const sky = ctx.createLinearGradient(0, 0, 0, CH);
+  sky.addColorStop(0, '#01030c'); sky.addColorStop(0.6, '#041226'); sky.addColorStop(1, '#06182e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CW, CH);
+  drawStars(ctx, aurora.stars, t, 0.9);
+  // moon
+  const mxp = CW * 0.16, myp = CH * 0.18;
+  const mg = ctx.createRadialGradient(mxp, myp, 0, mxp, myp, 70);
+  mg.addColorStop(0, 'rgba(230,240,255,0.9)'); mg.addColorStop(0.15, 'rgba(220,235,255,0.5)');
+  mg.addColorStop(1, 'rgba(200,225,255,0)');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mxp, myp, 70, 0, TAU); ctx.fill();
+
+  aurora.curtains(ctx, t, MOBILE ? 10 : 7, waterY);
+
+  // water + mirrored aurora
+  ctx.fillStyle = '#03101f'; ctx.fillRect(0, waterY, CW, CH - waterY);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, waterY, CW, CH - waterY); ctx.clip();
+  ctx.translate(0, 2 * waterY); ctx.scale(1, -1);
+  ctx.globalAlpha = 0.2;
+  aurora.curtains(ctx, t, MOBILE ? 18 : 14, waterY);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  // fjord silhouette
+  ctx.fillStyle = '#040d18';
+  ctx.beginPath(); ctx.moveTo(0, waterY);
+  aurora.ridge.forEach((r, i) => ctx.lineTo(i / 40 * CW, waterY - r * CH * 0.22));
+  ctx.lineTo(CW, waterY); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(2,7,13,0.9)';
+  ctx.beginPath(); ctx.moveTo(0, waterY + 4);
+  aurora.ridge.forEach((r, i) => ctx.lineTo((1 - i / 40) * CW, waterY - r * CH * 0.1 + 4));
+  ctx.lineTo(CW, waterY + 4); ctx.closePath(); ctx.fill();
+};
+
+/* ---------- Scene: OCEAN ---------- */
+const ocean = { ...setupCanvas('c-ocean') };
+ocean.init = () => {
+  ocean.snow = []; ocean.glow = [];
+  const ns = 110 * PARTICLES | 0, ng = 80 * PARTICLES | 0;
+  for (let i = 0; i < ns; i++)
+    ocean.snow.push({ x: Math.random() * CW, y: Math.random() * CH, r: rand(0.5, 1.8), v: rand(12, 40), sway: rand(0.3, 1.2), ph: rand(0, TAU) });
+  for (let i = 0; i < ng; i++)
+    ocean.glow.push({ x: Math.random() * CW, y: Math.random() * CH, r: rand(1.2, 3.4), pu: rand(0.6, 2.2), ph: rand(0, TAU), hue: Math.random() < 0.8 ? '80,220,255' : '160,140,255', vx: rand(-6, 6) });
+  ocean.jelly = [
+    { x: CW * 0.72, y: CH * 0.6, s: Math.min(CW, CH) * 0.09, ph: 0, drift: 0.5 },
+    { x: CW * 0.2, y: CH * 0.35, s: Math.min(CW, CH) * 0.055, ph: 2.5, drift: -0.35 }
+  ];
+};
+ocean.drawJelly = (ctx, j, t) => {
+  const pulse = 1 + 0.09 * Math.sin(t * 1.6 + j.ph);
+  const x = j.x + Math.sin(t * 0.25 + j.ph) * 40 * j.drift;
+  const y = j.y + Math.sin(t * 0.4 + j.ph * 2) * 24 - (t * 3 * j.drift) % 10;
+  const s = j.s;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(pulse, 2 - pulse);
+  if (!MOBILE) { ctx.shadowColor = 'rgba(120,210,255,0.8)'; ctx.shadowBlur = 30; }
+  // bell
+  const g = ctx.createRadialGradient(0, -s * 0.2, 0, 0, 0, s);
+  g.addColorStop(0, 'rgba(160,230,255,0.5)'); g.addColorStop(0.7, 'rgba(90,170,255,0.22)'); g.addColorStop(1, 'rgba(80,150,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, s, Math.PI, 0);
+  ctx.quadraticCurveTo(s * 0.7, s * 0.35, 0, s * 0.28);
+  ctx.quadraticCurveTo(-s * 0.7, s * 0.35, -s, 0);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // tentacles
+  ctx.strokeStyle = 'rgba(140,210,255,0.35)'; ctx.lineWidth = 1.4;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(i * s * 0.3, s * 0.25);
+    ctx.bezierCurveTo(
+      i * s * 0.4 + Math.sin(t * 2 + i) * s * 0.25, s * 1.1,
+      i * s * 0.2 + Math.sin(t * 1.6 + i * 2) * s * 0.35, s * 1.9,
+      i * s * 0.35 + Math.sin(t * 1.2 + i) * s * 0.4, s * 2.6);
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+ocean.draw = (t, p) => {
+  const ctx = ocean.ctx;
+  const dark = p * 0.55;                                   // descend → darker
+  const g = ctx.createLinearGradient(0, 0, 0, CH);
+  g.addColorStop(0, `rgba(${8 - dark * 8 | 0},${70 - dark * 60 | 0},${86 - dark * 66 | 0},1)`);
+  g.addColorStop(0.55, '#02181f'); g.addColorStop(1, '#000a10');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+  // god rays from surface (fade with depth)
+  if (p < 0.65) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const cx = CW * (0.25 + i * 0.28) + Math.sin(t * 0.3 + i * 2) * 60;
+      const rg = ctx.createLinearGradient(cx, 0, cx + 140, CH * 0.8);
+      rg.addColorStop(0, `rgba(80,200,220,${0.06 * (1 - p / 0.65)})`); rg.addColorStop(1, 'rgba(80,200,220,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(cx - 30, -10); ctx.lineTo(cx + 60, -10);
+      ctx.lineTo(cx + 260, CH * 0.85); ctx.lineTo(cx - 160, CH * 0.85);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // marine snow drifts up (camera sinking)
+  ctx.fillStyle = 'rgba(190,220,230,0.5)';
+  for (const s of ocean.snow) {
+    s.y -= s.v * 0.016 * SPEED * (0.4 + p); s.x += Math.sin(t * s.sway + s.ph) * 0.3;
+    if (s.y < -4) { s.y = CH + 4; s.x = Math.random() * CW; }
+    ctx.globalAlpha = 0.25 + 0.3 * Math.sin(t + s.ph);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // bioluminescent plankton
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of ocean.glow) {
+    b.x += b.vx * 0.016 * SPEED; b.y -= 6 * 0.016 * SPEED * (0.4 + p);
+    if (b.x < -6) b.x = CW + 6; if (b.x > CW + 6) b.x = -6;
+    if (b.y < -6) { b.y = CH + 6; b.x = Math.random() * CW; }
+    const a = (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * b.pu + b.ph))) * (0.35 + p * 0.65);
+    const rg = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 4);
+    rg.addColorStop(0, `rgba(${b.hue},${a})`); rg.addColorStop(1, `rgba(${b.hue},0)`);
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 4, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  for (const j of ocean.jelly) ocean.drawJelly(ctx, j, t);
+};
+
+/* ---------- Scene: DESERT ---------- */
+const desert = { ...setupCanvas('c-desert') };
+desert.init = () => {
+  desert.layers = [];
+  const cols = ['#e8a45f', '#c97b3d', '#8f4a24', '#4a1e10'];
+  const tops = ['#ffd9a0', '#f3b06a', '#c07840', '#7a3a1c'];
+  for (let i = 0; i < 4; i++) {
+    const lw = CW * 1.4 | 0, lh = CH | 0;
+    const c = document.createElement('canvas'); c.width = lw * DPR; c.height = lh * DPR;
+    const x = c.getContext('2d'); x.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const base = CH * (0.56 + i * 0.115), amp = CH * (0.03 + i * 0.02);
+    const f1 = rand(0.002, 0.004), f2 = rand(0.006, 0.011), p1 = rand(0, TAU), p2 = rand(0, TAU);
+    const pts = [];
+    for (let px = 0; px <= lw; px += 12)
+      pts.push([px, base + Math.sin(px * f1 + p1) * amp * 1.6 + Math.sin(px * f2 + p2) * amp * 0.6]);
+    const g = x.createLinearGradient(0, base - amp * 2, 0, CH);
+    g.addColorStop(0, tops[i]); g.addColorStop(0.35, cols[i]); g.addColorStop(1, cols[i]);
+    x.fillStyle = g;
+    x.beginPath(); x.moveTo(0, CH + 5);
+    for (const [px, py] of pts) x.lineTo(px, py);
+    x.lineTo(lw, CH + 5); x.closePath(); x.fill();
+    // sun-kissed crest line
+    x.strokeStyle = 'rgba(255,235,190,' + (0.55 - i * 0.12) + ')'; x.lineWidth = 1.6;
+    x.beginPath(); pts.forEach(([px, py], j) => j ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
+    desert.layers.push({ c, lw, depth: (i + 1) / 4 });
+  }
+  desert.sand = [];
+  for (let i = 0; i < 120 * PARTICLES; i++)
+    desert.sand.push({ x: Math.random() * CW, y: CH * rand(0.5, 0.95), v: rand(30, 90), ph: rand(0, TAU), r: rand(0.5, 1.5) });
+};
+desert.draw = (t, p) => {
+  const ctx = desert.ctx;
+  const sky = ctx.createLinearGradient(0, 0, 0, CH * 0.75);
+  sky.addColorStop(0, '#341a3e'); sky.addColorStop(0.45, '#a43b2c'); sky.addColorStop(0.85, '#ff9a3c'); sky.addColorStop(1, '#ffd9a0');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CW, CH);
+  // sun
+  const sx = CW * 0.68, sy = CH * 0.52;
+  const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, CW * 0.3);
+  halo.addColorStop(0, 'rgba(255,230,170,0.9)'); halo.addColorStop(0.12, 'rgba(255,190,110,0.55)'); halo.addColorStop(1, 'rgba(255,150,60,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, sy, CW * 0.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff2d0';
+  ctx.beginPath(); ctx.arc(sx, sy, Math.min(CW, CH) * 0.052, 0, TAU); ctx.fill();
+  // dune layers with parallax + heat-haze slices on far layers
+  desert.layers.forEach((L, i) => {
+    const off = -(L.lw - CW) / 2 + mx * 30 * L.depth + Math.sin(p * Math.PI) * 40 * L.depth;
+    if (i < 2 && !RM) {
+      const slices = 6, sh = CH / slices;
+      for (let s = 0; s < slices; s++) {
+        const wob = Math.sin(t * 2.2 + s * 1.7 + i) * (1.6 - i * 0.6);
+        ctx.drawImage(L.c, 0, s * sh * DPR, L.lw * DPR, sh * DPR, off + wob, s * sh, L.lw, sh);
+      }
+    } else {
+      ctx.drawImage(L.c, 0, 0, L.lw * DPR, CH * DPR, off, 0, L.lw, CH);
+    }
+  });
+  // drifting sand
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(255,215,150,0.5)';
+  for (const s of desert.sand) {
+    s.x += s.v * 0.016 * SPEED; if (s.x > CW + 4) s.x = -4;
+    const y = s.y + Math.sin(t * 1.4 + s.ph) * 6;
+    ctx.globalAlpha = 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(t * 2 + s.ph));
+    ctx.beginPath(); ctx.arc(s.x, y, s.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+};
+
+/* ---------- Scene: PEAKS ---------- */
+const peaks = { ...setupCanvas('c-peaks') };
+peaks.init = () => {
+  peaks.stars = makeStars(90 * PARTICLES + 20, CW, CH * 0.4);
+  peaks.layers = [];
+  const cols = [['#dcebfa', '#a8c4de'], ['#9db9d6', '#67839f'], ['#5b7897', '#33465e'], ['#22334a', '#0d1828']];
+  for (let i = 0; i < 4; i++) {
+    const lw = CW * 1.35 | 0;
+    const c = document.createElement('canvas'); c.width = lw * DPR; c.height = CH * DPR;
+    const x = c.getContext('2d'); x.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const base = CH * (0.52 + i * 0.13), amp = CH * (0.1 + i * 0.09);
+    let y = 0.5; const pts = [];
+    const step = 26 - i * 4;
+    for (let px = 0; px <= lw + step; px += step) {
+      y = clamp(y + rand(-0.34, 0.34), 0, 1);
+      if (Math.random() < 0.12) y = clamp(y + rand(0.25, 0.5), 0, 1);  // occasional sharp spike
+      pts.push([px, base - y * amp]);
+    }
+    const g = x.createLinearGradient(0, base - amp, 0, base + CH * 0.2);
+    g.addColorStop(0, cols[i][0]); g.addColorStop(1, cols[i][1]);
+    x.fillStyle = g;
+    x.beginPath(); x.moveTo(0, CH + 5);
+    for (const [px, py] of pts) x.lineTo(px, py);
+    x.lineTo(lw, CH + 5); x.closePath(); x.fill();
+    peaks.layers.push({ c, lw, depth: (i + 1) / 4 });
+  }
+  peaks.clouds = [];
+  for (let i = 0; i < 9; i++)
+    peaks.clouds.push({ x: Math.random() * CW * 1.3, y: CH * rand(0.3, 0.72), rx: rand(90, 240), ry: rand(18, 42), v: rand(6, 22), a: rand(0.05, 0.14), layer: (Math.random() * 3 | 0) + 1 });
+  peaks.snow = [];
+  for (let i = 0; i < 150 * PARTICLES; i++)
+    peaks.snow.push({ x: Math.random() * CW, y: Math.random() * CH, v: rand(20, 55), sw: rand(0.5, 1.6), ph: rand(0, TAU), r: rand(0.6, 1.8) });
+};
+peaks.drawCloud = (ctx, cl, t) => {
+  const x = ((cl.x + t * cl.v) % (CW * 1.3)) - CW * 0.15;
+  const g = ctx.createRadialGradient(x, cl.y, 0, x, cl.y, cl.rx);
+  g.addColorStop(0, `rgba(235,244,252,${cl.a})`); g.addColorStop(1, 'rgba(235,244,252,0)');
+  ctx.fillStyle = g;
+  ctx.save(); ctx.translate(x, cl.y); ctx.scale(1, cl.ry / cl.rx); ctx.translate(-x, -cl.y);
+  ctx.beginPath(); ctx.arc(x, cl.y, cl.rx, 0, TAU); ctx.fill(); ctx.restore();
+};
+peaks.draw = (t, p) => {
+  const ctx = peaks.ctx;
+  const sky = ctx.createLinearGradient(0, 0, 0, CH * 0.8);
+  sky.addColorStop(0, '#050f26'); sky.addColorStop(0.5, '#1b3a63'); sky.addColorStop(1, '#9fc4e8');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CW, CH);
+  drawStars(ctx, peaks.stars, t, 0.7);
+  // alpenglow behind ridges
+  const ag = ctx.createRadialGradient(CW * 0.35, CH * 0.5, 0, CW * 0.35, CH * 0.5, CW * 0.5);
+  ag.addColorStop(0, 'rgba(255,190,160,0.22)'); ag.addColorStop(1, 'rgba(255,190,160,0)');
+  ctx.fillStyle = ag; ctx.fillRect(0, 0, CW, CH);
+  peaks.layers.forEach((L, i) => {
+    const off = -(L.lw - CW) / 2 + mx * 26 * L.depth + (p - 0.5) * 50 * L.depth;
+    ctx.drawImage(L.c, 0, 0, L.lw * DPR, CH * DPR, off, i === 0 ? 0 : (1 - p) * 24 * L.depth, L.lw, CH);
+    for (const cl of peaks.clouds) if (cl.layer === i) peaks.drawCloud(ctx, cl, t);
+  });
+  // snowfall
+  ctx.fillStyle = 'rgba(240,248,255,0.8)';
+  for (const s of peaks.snow) {
+    s.y += s.v * 0.016 * SPEED; s.x += Math.sin(t * s.sw + s.ph) * 0.5 + 0.3;
+    if (s.y > CH + 4) { s.y = -4; s.x = Math.random() * CW; }
+    if (s.x > CW + 4) s.x = -4;
+    ctx.globalAlpha = 0.3 + 0.4 * Math.sin(t + s.ph);
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+};
+
+/* ---------- Scene: CITY ---------- */
+const city = { ...setupCanvas('c-city') };
+city.init = () => {
+  city.stars = makeStars(100 * PARTICLES + 20, CW, CH * 0.5);
+  city.flickers = []; city.antennas = [];
+  const ground = CH * 0.88;
+  const mkLayer = (far) => {
+    const c = document.createElement('canvas'); c.width = CW * 1.2 * DPR | 0; c.height = CH * DPR;
+    const x = c.getContext('2d'); x.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const lw = CW * 1.2;
+    let bx = 0;
+    while (bx < lw) {
+      const bw = rand(30, far ? 70 : 95), bh = CH * rand(far ? 0.12 : 0.15, far ? 0.38 : 0.52);
+      const top = ground - bh;
+      x.fillStyle = far ? '#111c33' : '#04070f';
+      x.fillRect(bx, top, bw, bh);
+      // windows
+      const wcol = far ? 'rgba(150,180,255,0.5)' : 'rgba(255,202,122,0.9)';
+      for (let wy = top + 8; wy < ground - 8; wy += 11) {
+        for (let wx = bx + 5; wx < bx + bw - 5; wx += 9) {
+          if (Math.random() < (far ? 0.32 : 0.42)) {
+            x.fillStyle = wcol; x.fillRect(wx, wy, 3.2, 5);
+            if (!far && Math.random() < 0.06)
+              city.flickers.push({ x: wx, y: wy, ph: rand(0, TAU), sp: rand(2, 7) });
+          }
+        }
+      }
+      if (!far && bh > CH * 0.4 && Math.random() < 0.4) {
+        x.strokeStyle = '#0a0f1c'; x.lineWidth = 2;
+        x.beginPath(); x.moveTo(bx + bw / 2, top); x.lineTo(bx + bw / 2, top - 22); x.stroke();
+        city.antennas.push({ x: bx + bw / 2, y: top - 24, ph: rand(0, TAU) });
+      }
+      bx += bw + rand(4, 18);
+    }
+    return { c, lw };
+  };
+  city.far = mkLayer(true);
+  city.near = mkLayer(false);
+  city.traffic = [];
+  for (let i = 0; i < 42 * PARTICLES; i++)
+    city.traffic.push({ x: Math.random() * CW, lane: Math.random() < 0.5, v: rand(120, 320), y: rand(0, 1) });
+};
+city.draw = (t, p) => {
+  const ctx = city.ctx, ground = CH * 0.88;
+  const sky = ctx.createLinearGradient(0, 0, 0, CH);
+  sky.addColorStop(0, '#03040c'); sky.addColorStop(0.7, '#0d0a20'); sky.addColorStop(1, '#1a1030');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CW, CH);
+  drawStars(ctx, city.stars, t, 0.6);
+  // urban glow dome
+  const gl = ctx.createRadialGradient(CW * 0.5, ground, 0, CW * 0.5, ground, CW * 0.55);
+  gl.addColorStop(0, 'rgba(255,140,80,0.24)'); gl.addColorStop(0.5, 'rgba(150,80,200,0.12)'); gl.addColorStop(1, 'rgba(120,60,180,0)');
+  ctx.fillStyle = gl; ctx.fillRect(0, 0, CW, CH);
+  // skyline layers with mouse parallax
+  const offF = -(city.far.lw - CW) / 2 + mx * 10;
+  const offN = -(city.near.lw - CW) / 2 + mx * 26;
+  ctx.drawImage(city.far.c, 0, 0, city.far.lw * DPR, CH * DPR, offF, 6, city.far.lw, CH);
+  ctx.drawImage(city.near.c, 0, 0, city.near.lw * DPR, CH * DPR, offN, 0, city.near.lw, CH);
+  // flickering windows + antenna beacons (near layer coordinates)
+  for (const f of city.flickers) {
+    if (Math.sin(t * f.sp + f.ph) > 0.4) {
+      ctx.fillStyle = 'rgba(255,220,150,0.95)';
+      ctx.fillRect(f.x + offN, f.y, 3.2, 5);
+    }
+  }
+  for (const a of city.antennas) {
+    if (Math.sin(t * 1.8 + a.ph) > 0) {
+      ctx.fillStyle = '#ff3b3b';
+      ctx.beginPath(); ctx.arc(a.x + offN, a.y, 2.4, 0, TAU); ctx.fill();
+    }
+  }
+  // street below: light trails
+  ctx.fillStyle = '#01020a'; ctx.fillRect(0, ground, CW, CH - ground);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const tr of city.traffic) {
+    tr.x += (tr.lane ? tr.v : -tr.v) * 0.016 * SPEED;
+    if (tr.x > CW + 30) tr.x = -30; if (tr.x < -30) tr.x = CW + 30;
+    const y = ground + 8 + tr.y * (CH - ground - 18);
+    const col = tr.lane ? '255,240,200' : '255,70,60';
+    const g = ctx.createLinearGradient(tr.x - (tr.lane ? 26 : -26), y, tr.x, y);
+    g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},0.8)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(Math.min(tr.x, tr.x - (tr.lane ? 26 : -26)), y, 26, 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+};
+
+const scenes2D = { aurora, ocean, desert, peaks, city };
+
+/* =========================================================
+   Scroll manager
+========================================================= */
+const sections = [...document.querySelectorAll('.sec')];
+const S = {};             // per-scene state {p, op, inView}
+const canvases = {
+  aurora: aurora.el, ocean: ocean.el, desert: desert.el, peaks: peaks.el, city: city.el
+};
+
+const fmt = new Intl.NumberFormat('de-DE');
+function startCount(el) {
+  if (el.dataset.done) return;
+  el.dataset.done = '1';
+  const target = +el.dataset.target, suffix = (el.dataset.suffix || '').replace('&thinsp;', ' ');
+  if (RM) { el.textContent = fmt.format(target) + suffix; return; }
+  const t0 = performance.now(), dur = 2200;
+  (function tick(now) {
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = fmt.format(Math.round(target * easeOutCubic(k))) + suffix;
+    if (k < 1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+// nav dots
+const nav = document.getElementById('nav');
+const dots = sections.map((sec, i) => {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', sec.dataset.scene);
+  b.addEventListener('click', () => scrollTo({ top: sec.offsetTop, behavior: RM ? 'auto' : 'smooth' }));
+  nav.appendChild(b); return b;
+});
+
+let pageT0 = performance.now();
+function updateScroll() {
+  const vh = innerHeight;
+  let bestName = 'hero', bestOp = 0;
+  const intro = smoothstep(0, 1.4, (performance.now() - pageT0) / 1000);
+  for (const sec of sections) {
+    const name = sec.dataset.scene;
+    const r = sec.getBoundingClientRect();
+    const p = clamp(-r.top / Math.max(1, r.height - vh), 0, 1);
+    const inView = r.top < vh && r.bottom > 0;
+    let op = 0;
+    if (inView) {
+      const fin = name === 'hero' ? 1 : smoothstep(0, 0.14, p);
+      const fout = name === 'end' ? 1 : 1 - smoothstep(0.86, 1, p);
+      op = fin * fout;
+    }
+    S[name] = { p, op, inView };
+    // copy animation
+    const copy = sec.querySelector('.copy');
+    let tp;
+    if (name === 'hero') tp = (1 - smoothstep(0.22, 0.5, p)) * intro;
+    else if (name === 'end') tp = smoothstep(0.3, 0.55, p);
+    else tp = smoothstep(0.1, 0.28, p) * (1 - smoothstep(0.78, 0.94, p));
+    copy.style.opacity = tp.toFixed(3);
+    copy.style.transform = `translateY(${((1 - tp) * 40).toFixed(1)}px)`;
+    if (inView && p > 0.22) sec.querySelectorAll('.num').forEach(startCount);
+    if (op > bestOp) { bestOp = op; bestName = name; }
+    if (canvases[name]) canvases[name].style.opacity = op.toFixed(3);
+  }
+  const gOp = globeOpacity();
+  if (globeFallback) {
+    const orb = document.getElementById('orb');
+    orb.style.display = 'block'; orb.style.opacity = gOp.toFixed(3);
+  } else {
+    document.getElementById('c-globe').style.opacity = gOp.toFixed(3);
+  }
+  if (document.body.dataset.activeScene !== bestName) {
+    document.body.dataset.activeScene = bestName;
+    const accent = getComputedStyle(sections.find(s => s.dataset.scene === bestName)).getPropertyValue('--accent');
+    nav.style.setProperty('--navc', accent);
+  }
+  sections.forEach((sec, i) => dots[i].classList.toggle('on', sec.dataset.scene === bestName));
+}
+
+/* =========================================================
+   Main loop
+========================================================= */
+function resizeAll() {
+  CW = innerWidth; CH = innerHeight;
+  for (const sc of Object.values(scenes2D)) { sizeCanvas(sc); sc.init(); }
+  if (renderer) {
+    renderer.setSize(CW, CH);
+    camera3.aspect = CW / CH; camera3.updateProjectionMatrix();
+  }
+}
+let resizeTimer = null;
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resizeAll, 150); });
+
+document.getElementById('cta').addEventListener('click', () =>
+  scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }));
+
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const t = now / 1000 * SPEED;
+  mx = lerp(mx, tmx, 0.06); my = lerp(my, tmy, 0.06);
+  updateScroll();
+  for (const [name, sc] of Object.entries(scenes2D)) {
+    const st = S[name];
+    if (st && st.op > 0.012) sc.draw(t, st.p);
+  }
+  if (!globeFallback && renderer && globeOpacity() > 0.008) {
+    updateGlobe(dt);
+    renderer.render(scene3, camera3);
+  }
+}
+
+/* boot */
+for (const sc of Object.values(scenes2D)) { sizeCanvas(sc); sc.init(); }
+initGlobe();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
